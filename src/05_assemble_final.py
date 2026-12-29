@@ -35,6 +35,7 @@ from fiscal_variables import (  # noqa: E402
     add_derived_fiscal_variables,
     add_real_columns,
 )
+from qa_master_panel import FLAG_COLUMNS, add_qa_columns  # noqa: E402
 
 ROOT_CFG = ROOT / "config"
 
@@ -209,8 +210,15 @@ def main() -> int:
 
     assert len(out) == n_rows == 13136
     assert out.duplicated(["ubigeo_inei", "anio"]).sum() == 0
+    original_columns = out.columns.copy()
+    original = out.copy(deep=True)
+    out = add_qa_columns(out)
+    pd.testing.assert_frame_equal(out[original_columns], original)
+    out["ubigeo_inei"] = out["ubigeo_inei"].astype(str).str.zfill(6)
+    assert out["ubigeo_inei"].str.fullmatch(r"\d{6}").all()
     out.to_parquet(PROCESSED / "master_panel.parquet", index=False)
     out.to_csv(PROCESSED / "master_panel.csv", index=False)
+    print("[FASE 4 QA] " + "; ".join(f"{col}={int(out[col].sum())}" for col in FLAG_COLUMNS))
 
     # --- pre-election deltas (also regenerated here so real RO/RDR stay in sync)
     pre_module = importlib.import_module("05b_rdd_pre_covariates")

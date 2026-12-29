@@ -17,7 +17,7 @@ convertirlos a número (ver `reports/calibration_30_coding_guide.md` §1).
 
 | # | archivo | filas | columnas | clave primaria | duplicados |
 |---|---|---:|---:|---|---:|
-| 1 | `data/processed/master_panel.parquet` | 13.136 | 98 | `(ubigeo_inei, anio)` | 0 |
+| 1 | `data/processed/master_panel.parquet` | 13.136 | 118 | `(ubigeo_inei, anio)` | 0 |
 | 2 | `data/interim/mef_fiscal_panel.parquet` | 28.275 | 23 | `(ubigeo_inei, anio)` | 0 |
 | 3 | `data/interim/rdd_pre_treatment_covariates.parquet` | 3.765 | 59 | `(ubigeo_inei, eleccion)` | 0 |
 | 4 | `data/interim/onpe_district_margins.parquet` | 4.940 | 29 | `(ubigeo_onpe, anio_eleccion)` | 0 |
@@ -34,13 +34,26 @@ Notas de clave y cobertura verificadas:
 - Tabla 4: 0 duplicados también por `(ubigeo_inei, anio_eleccion)`; años 2010: 1.619,
   2014: 1.646, 2018: 1.675.
 
+SHA-256 del panel maestro tal como se lee hoy:
+`f804ef813325317a8e9ab67fc5d08526183e7f7bf98e9fd1a7aedb66676cd888`
+(13.136 × 118, 5.780.814 bytes). El CSV `data/processed/master_panel.csv` se regenera
+con las mismas 118 columnas y el mismo contenido (`ubigeo_inei` como texto de 6
+dígitos) cuando el exportador de CSV corre sobre este parquet.
+
 ---
 
-## 2. `data/processed/master_panel.parquet` — 13.136 × 98
+## 2. `data/processed/master_panel.parquet` — 13.136 × 118
 
 Panel municipal anual (Gate 4). Una fila por distrito y año calendario. Ensambla
 ONPE (margen del mandato), RENAMU (capacidad administrativa), MEF (presupuesto y
 ejecución) y EPGP (características del alcalde en el primer año del mandato).
+
+Además de las 98 columnas originales, el panel trae **20 columnas de calidad**
+(documentadas en §2.7, §2.8 y §2.9, generadas por `src/qa_master_panel.py`): 9 atributos del
+alcalde en el primer año del mandato (`*_t1`), 8 banderas booleanas de anomalía y 3
+alias de comodidad. Ninguna de ellas modifica las columnas originales; las banderas
+señalan observaciones para revisión y las anomalías de la fuente se conservan sin
+corregir (§6.9).
 
 ### 2.1 Identificación territorial y temporal
 
@@ -48,7 +61,7 @@ ejecución) y EPGP (características del alcalde en el primer año del mandato).
 |---|---|---|
 | `DEPARTAMENTOS` | texto | Departamento del distrito (nombre INEI). |
 | `PROVINICIAS` | texto | Provincia del distrito. |
-| `DISTRITOS` | texto | Nombre del distrito. |
+| `DISTRITOS` | texto | Nombre del distrito (con `_` en nombres compuestos; ver `distrito_label` en §2.9). |
 | `depto_norm` | texto | Departamento normalizado (minúsculas/sin tildes) usado para cruzar ONPE–JNE–EPGP. |
 | `prov_norm` | texto | Provincia normalizada. |
 | `dist_norm` | texto | Distrito normalizado. |
@@ -70,11 +83,14 @@ ejecución) y EPGP (características del alcalde en el primer año del mandato).
 | `mayor_id` | texto 6 dígitos (DNI) | Documento de identidad del alcalde electo según JNE (Autoridades Electas); texto, no número. |
 | `mayor_partido` | texto | Partido del alcalde electo según JNE, para contrastar con ONPE. |
 | `onpe_jne_match` | booleano | `True` si `partido_1ro` normalizado == `mayor_partido` normalizado. |
-| `onpe_jne_status` | texto | `match` (12.948), `jne_missing` (148), `mismatch` (28), `no_jne_year` (0 en el panel; 12 nulos por distritos sin ONPE). |
+| `onpe_jne_status` | texto | `match` (12.948), `jne_missing` (148), `mismatch` (28), `no_jne_year` (0 en el panel), 12 nulos (3 mandatos de 2018 sin ONPE). |
 
 `onpe_jne_status = mismatch` significa que el partido ganador ONPE no coincide con el
 partido del alcalde electo JNE (puede ser alianza/coalición o elección complementaria;
-revisar manualmente). `jne_missing` = no hay `mayor_partido` en JNE.
+revisar manualmente). `jne_missing` = no hay `mayor_partido` en JNE. El estatus se repite
+en los 4 años del mandato, so 28 filas `mismatch` en el panel = 7 mandatos × 4 años y
+148 filas `jne_missing` = 37 mandatos × 4 años. La conciliación completa
+4.940 (ONPE) vs 3.284 (panel) está en §6.3.
 
 ### 2.3 Bloque EPGP (alcalde en el primer año del mandato)
 
@@ -91,7 +107,7 @@ rango/mediana observado como evidencia.
 |---|---|---|
 | `EPGP` | real (0–1) | Definición interna no documentada. LEYENDA: «Ejecución porcentual del Gasto Público dirigido a los proyectos de inversión». Rango observado 1e-05 a 0,999999; mediana 0,7233. |
 | `EPGP_DICO` | entero {0,1} | Definición interna no documentada. LEYENDA: dicha ejecución dicotomizada. Mediana 0 (la mayoría cae en 0). |
-| `Logit_EPGP` | real | Definición interna no documentada. LEYENDA: logaritmo natural de EPGP. Rango −11,51 a 13,82; mediana 0,96. |
+| `Logit_EPGP` | real | **logit de `EPGP` = ln(EPGP / (1 − EPGP))** (no es el logaritmo natural a secas: la LEYENDA dice «logaritmo natural de EPGP», lo correcto es el logit). Rango −11,51 a 13,82; mediana 0,96; 0 nulos; 0 infinitos (`EPGP` va de 1e-05 a 0,999999). |
 | `Condición` | texto | Categoría «Eficiente» (6.873) / «Ineficiente» (6.263); derivada de `EPGP_DICO`. |
 | `GES` | entero {1,2} | Definición interna no documentada. Identificador de gestión (1 = 2015–2018, 2 = 2019–2022). |
 | `Gestión` | texto | Etiqueta de gestión: «Gestión 2015 -2018» / «Gestión 2019-2022». |
@@ -119,7 +135,7 @@ rango/mediana observado como evidencia.
 | `Etario` | texto | Etiqueta etaria («Jovenes» 21–30, «Adultos» 31–60, «Ancianos» 61–100) derivada de `EDAD`. |
 | `IDH_DIST` | real (0–1) | Definición interna no documentada. LEYENDA: «Índice de Desarrollo Humano por distrito». Rango 0,0668–0,8645; mediana 0,3563. |
 | `PBI_DIST` | real | Definición interna no documentada. LEYENDA: «Producto Bruto Interno por Distrito». Rango 13.436,94–18.177.301.146,30; mediana 4.667.953,42. |
-| `Logit_PBI_DIST` | real | Definición interna no documentada. Transformación logit de `PBI_DIST`; rango 4,128–10,260; mediana 6,669. |
+| `Logit_PBI_DIST` | real | **log10 de `PBI_DIST`**, no un logit (nombre engañoso; verificado: `max |Logit_PBI_DIST − log10(PBI_DIST)| = 8,9e-16`). Rango 4,128–10,260; mediana 6,669; 0 nulos. |
 
 ### 2.4 Bloque RENAMU (capacidad administrativa)
 
@@ -133,8 +149,8 @@ expresa como `anio` calendario. No se imputa nada; los faltantes quedan `NaN`.
 | `personal_directivos` | entero | Personal directivo. 81 nulos. |
 | `personal_profesional` | entero | Personal profesional. 81 nulos. |
 | `personal_tecnico` | entero | Personal técnico **solo desde 2019** (pregunta del bloque P19); 6.649 nulos (100 % nulo en 2015–2018). |
-| `personal_locacion_servicios` | entero | Personal por locación de servicios (bloque eliminado del cuestionario en 2020); 6.568 nulos (100 % nulo en 2019–2022). |
-| `personal_planilla_homogeneo` | entero | Variable homogénea de planilla construida por el pipeline para comparar 2015–2022; 81 nulos (79 en 2022). |
+| `personal_locacion_servicios` | entero | Personal por locación de servicios (bloque «Servicio de terceros» del cuestionario RENAMU). **Solo existe en 2015–2018** (encuestas 2015–2019): 0 nulos en 2015–2018 y **100 % nulo en 2019–2022 = 6.568 nulos**; la encuesta RENAMU 2020 (que alimenta `anio_referencia` 2019) eliminó el bloque de terceros. No imputar. |
+| `personal_planilla_homogeneo` | entero | Variable homogénea de planilla construida por el pipeline para comparar 2015–2022; 81 nulos (79 en 2022). Es `personal_total − personal_locacion_servicios` en 2015–2018 (encuestas 2015–2019) y `personal_total` en 2019–2022 (encuestas 2020–2023), donde `personal_locacion_servicios` es 100 % `NaN`. |
 
 ### 2.5 Bloque fiscal MEF (nominales, soles)
 
@@ -196,6 +212,63 @@ Ratios: NaN si el denominador no es estrictamente positivo o falta. Logs: `ln(x)
 | `log_pim_capital_real` | log | `ln(pim_capital_real)`. Rango 11,10–20,65. |
 | `log_devengado_capital_real` | log | `ln(devengado_capital_real)`. Rango 8,76–19,67. |
 | `log_pim_to_pia_capital` | log | `ln(pim_capital_real) − ln(pia_capital_real)`, NaN si alguno ≤ 0. Rango −1,454 a 7,979; 5 nulos. |
+
+### 2.7 Columnas `*_t1`: atributo del alcalde en el primer año del mandato
+
+Las 9 columnas `*_t1` se anclan a `term_year == 1` del mismo `(ubigeo_inei, eleccion)` y
+se repiten en los 4 años del mandato. Las genera `src/qa_master_panel.py`; **0 nulos y 0
+negativos** en las 7 numéricas. Se usan para que el tratamiento no cambie si el atributo
+se edita en años posteriores (p. ej. `A_EXFP` o `EDAD` con salto).
+
+| columna | origen | tipo | conteo / nota |
+|---|---|---|---|
+| `mayor_exp_years_t1` | `A_EXFP` | real | 0 nulos; 0 negativos; rango 0–19; mediana 0; 9.328 filas con 0 |
+| `mayor_exp_cat_t1` | `Experiencia` | texto | 4 categorías: `Sin experiencia` 9.328, `Media` 2.548, `Alta` 1.076, **`Baja` 184** (con mayúscula; el `Experiencia` original trae `baja`) |
+| `mayor_edu_years_t1` | `A_EDUF` | entero | 0 nulos; rango 0–27; mediana 14 |
+| `mayor_edu_cat_t1` | `Nivel_Instrucción` | texto | 7 categorías (Secundaria 4.272; Superior universitaria 3.164; Superior técnica 2.668; Doctor 1.276; Maestro 952; Primaria 684; Sin estudio 120) |
+| `mayor_age_t1` | `EDAD` | real | 0 nulos; rango 21–82; mediana 48 |
+| `mayor_den_sen_t1` | `DEN_SEN` | entero | 0 nulos; rango 0–6; mediana 0; 7 valores distintos |
+| `mayor_prof_t1` | `PROF` | entero | 0 nulos; rango 1–6; mediana 5; 6 valores distintos |
+| `mayor_gen_t1` | `GEN` | entero | 0 nulos; 1 = Femenino 476, 2 = Masculino 12.660 |
+| `mayor_univ_t1` | `UNIV` | entero | 0 nulos; rango 0–38; mediana 0; 10 valores distintos |
+
+### 2.8 Banderas de calidad: 8 booleanas con conteo exacto
+
+Las banderas se generan en `src/qa_master_panel.py`, **no cambian ninguna variable** y
+señalan observaciones para revisión. Todas con 0 nulos.
+
+| bandera | regla | filas `True` | distritos / mandatos |
+|---|---|---:|---:|
+| `flag_exfp_neg_or_jump` | `A_EXFP < 0` o `diff(A_EXFP) != +1` dentro del mandato | 51 | 30 |
+| `flag_exfp_missing_post_t1` | `term_year >= 2` y `A_EXFP` nulo | 111 | 37 |
+| `flag_edad_jump` | `diff(EDAD) != +1` dentro del mandato | 69 | 39 |
+| `flag_eduf_change` | `A_EDUF` distinto del `A_EDUF` de `term_year == 1` | 1 | 1 (`050902` Belén, 2018) |
+| `flag_univ_prof_change` | `UNIV` o `PROF` distinto del `term_year == 1` | 26 | 10 |
+| `flag_zon_change` | `ZON` distinto del `term_year == 1` | 7 | 3 |
+| `flag_girado_gt_devengado` | `girado_total_nom > devengado_total_nom + 1e-6` | 6 | 6 |
+| `flag_renamu_missing` | `personal_planilla_homogeneo` nulo | 81 | 80 (79 en 2022 + 2 en 2019) |
+
+Notas de conteo:
+
+- **`flag_girado_gt_devengado` = 6** filas reales: `040411` 2016 (+80,00), `051011`
+  2022 (+7.186,67), `060109` 2015 (+2.138.063,22), `200402` 2020 (+465,00), `210406`
+  2022 (+2.936,00), `230104` 2019 (+10,00). Con `>` estricto hay 8 filas, pero 2 son
+  artefacto de coma flotante (`021405` 2019 y `090302` 2015, diferencia 1,86e-09); la
+  bandera usa tolerancia 1e-6.
+- **`flag_exfp_missing_post_t1` = 111 = 37 distritos × 3 años** (2020, 2021, 2022).
+- **`flag_renamu_missing` = 81 = 79 filas de 2022 + 2 de 2019**, las mismas celdas que
+  `personal_total`/`personal_directivos`/`personal_profesional` nulos.
+
+### 2.9 Alias de comodidad
+
+| columna | regla | verificación |
+|---|---|---|
+| `log10_pbi_dist` | copia exacta de `Logit_PBI_DIST` (que es `log10(PBI_DIST)`) | `max |alias − log10(PBI_DIST)| = 8,9e-16`; 0 nulos |
+| `distrito_label` | `DISTRITOS` con `_` → espacio | 3.424 filas / 375 distritos con `_`; 1.523 etiquetas únicas; `dist_id` y `DISTRITOS` intactos |
+| `PROVINCIAS` | copia exacta de `PROVINICIAS` (doble I, nombre original) | `PROVINCIAS.equals(PROVINICIAS)` = `True`; 0 nulos |
+
+Los alias no sustituyen a las columnas originales: `Logit_PBI_DIST`, `DISTRITOS` y
+`PROVINICIAS` siguen presentes con sus valores y nombres originales.
 
 ---
 
@@ -357,8 +430,11 @@ no deben tratarse como fallos de ingesta.
   la encuesta 2019). En `master_panel` hay **6.649 nulos** en total; por año:
   2015: 1.642, 2016: 1.642, 2017: 1.642, 2018: 1.642, 2019: 2, 2020: 0, 2021: 0,
   2022: 79.
-- **`personal_locacion_servicios`: 6.568 nulos**; 100 % nulo en 2019–2022 (bloque
-  eliminado del cuestionario en 2020). Por año: 2015–2018: 0; 2019–2022: 1.642 cada uno.
+- **`personal_locacion_servicios`: 6.568 nulos**; 100 % nulo en 2019–2022. **Solo
+  existe en 2015–2018 en el panel** (encuestas RENAMU 2015–2019); la encuesta RENAMU
+  2020, que alimenta `anio_referencia` 2019, eliminó el bloque «Servicio de terceros».
+  Por año: 2015–2018: 0; 2019–2022: 1.642 cada uno. El rango de encuestas es 2015–2019,
+  que equivale a los años panel 2015–2018.
 - **`pre_personal_tecnico`: 3.765 nulos = 100 %** en `rdd_pre_treatment_covariates`
   (misma causa: la pregunta no existe antes de 2019).
 - `personal_total`, `personal_directivos`, `personal_profesional`,
@@ -388,6 +464,42 @@ no deben tratarse como fallos de ingesta.
   (1.619 filas) más los `jne_missing` de 2014/2018 (37 en total: 28 de 2014 + 9 de
   2018). `reelected` es 0 casos `True` (el panel no registra reelección personal).
 - `same_party_as_2010`: 1.619 nulos (solo las filas de 2010).
+
+#### Conciliación 4.940 (ONPE) vs 3.284 (panel)
+
+`onpe_district_margins.parquet` tiene **4.940** filas; `master_panel` tiene **3.284
+mandatos** (1.642 distritos × 2 elecciones = 6.568 filas de elección, 4 años cada
+una):
+
+| origen (`onpe_district_margins`) | filas | desglose |
+|---|---:|---|
+| elección 2010 | 1.619 | `no_jne_year`; no hay mandato 2010 en el panel |
+| elección 2014 | 1.646 | `match` 1.615, `jne_missing` 28, `mismatch` 3 |
+| elección 2018 | 1.675 | `match` 1.662, `jne_missing` 9, `mismatch` 4 |
+| **total** | **4.940** | |
+
+Los mandatos 2014+2018 de ONPE son 3.321 = `match` 3.277 + `jne_missing` 37 +
+`mismatch` 7. El panel tiene **3.284 mandatos**: `match` 3.237, `jne_missing` 37,
+`mismatch` 7 y **3 mandatos con `onpe_jne_status` nulo** (`020305` Mirgas, `101107`
+Pampamarca, `131005` Mollepata — los tres de la elección 2018, con actas 2018 100 %
+anuladas: sin ONPE, así que el estatus queda `NaN` en 2019–2022).
+
+**40 mandatos ONPE no están en el panel INEI** (merma de cobertura por codificación de
+ubigeo): **4 en 2014** (`030703`, `050909`, `160801`, `160803`) y **36 en 2018**
+(distritos nuevos/recodificados). En el panel ese hueco aparece a la inversa: 12 filas
+(3 mandatos × 4 años) con `onpe_jne_status` nulo.
+
+### 6.3.1 `personal_directivos + personal_profesional > personal_planilla_homogeneo`
+
+**2.281 filas** en el panel cumplen `personal_directivos + personal_profesional >
+personal_planilla_homogeneo` (34,7 % del total de 13.136; todas en 2015–2018: 641 en
+2015, 533 en 2016, 541 en 2017, 566 en 2018). De ellas, **342** tienen
+`personal_planilla_homogeneo == 0`. El mínimo implícito
+`personal_planilla_homogeneo − (personal_directivos + personal_profesional)` es **−345**.
+Además, **52 filas** tienen `personal_directivos + personal_profesional > personal_total`
+(inconsistencia del cuestionario RENAMU, no del pipeline). Ningún cálculo del panel
+divide por `personal_planilla_homogeneo`: `src/06_rdd_analysis.py` usa
+`pre_personal_total` con `between(0,1)`.
 
 ### 6.4 CVs del 2.º puesto: 100 % vacíos
 
@@ -449,6 +561,51 @@ convertirlos a número ni abrir el CSV/XLSX con doble clic en Excel (ver
 - **Deltas (`delta_*`)**: diferencias de extremos `y1 − y0` del mismo tipo que la
   variable base; `NaN` si falta cualquiera de los dos extremos; sin imputación.
 
+### 6.9 Anomalías del crudo EPGP y cómo se manejan
+
+Todas vienen del Excel fuente `data/TESIS_PhD2 - DICOTOMICA.xlsx` (hoja `DATA`); el
+pipeline no transforma ningún valor. Detalle y acciones en
+`reports/master_panel_qa_closure.md`.
+
+| anomalía | filas / distritos | causa | manejo |
+|---|---:|---|---|
+| `A_EXFP < 0` | 6 filas / 5 distritos (`030415` 2022, `050113` 2022, `080504` 2021–2022, `120606` 2022, `140206` 2022) | crudo EPGP | `flag_exfp_neg_or_jump`; sin clipear |
+| `A_EXFP` NaN 2020–2022 | 111 filas / 37 distritos (de 2018 con 0 en `A_EXFP`) | crudo EPGP | `flag_exfp_missing_post_t1` |
+| `A_EXFP` salto ≠ +1 | 51 filas / 30 mandatos (incluye los 6 negativos) | crudo EPGP | `flag_exfp_neg_or_jump` |
+| `EDAD` salto ≠ +1 | 69 filas / 39 mandatos; `021604` Quinuabamba 37→58→79→100 | crudo EPGP | `flag_edad_jump` |
+| `A_EDUF` cambia tras t1 | 1 fila / 1 distrito (`050902` Belén 2014: 16→6) | crudo EPGP | `flag_eduf_change` |
+| `UNIV` o `PROF` cambian tras t1 | 26 filas / 10 mandatos; `150609` San_Miguel_de_Acos PROF 6→1→6→6 | crudo EPGP | `flag_univ_prof_change` |
+| `ZON` cambia tras t1 | 7 filas / 3 mandatos | crudo EPGP | `flag_zon_change` |
+| `girado_total_nom > devengado_total_nom` | 6 filas reales (8 aparentes; 2 artefactos 1,86e-09) | definición MEF (regularización de compromisos previos, PIM=0 en esas filas) | `flag_girado_gt_devengado` con tolerancia 1e-6; no es bug de suma |
+
+Sobre `050902` Belén y `150609` San Miguel de Acos: `autoridades_electas_2025.xls`
+no registra reemplazo ni vacancia (Belén: 050902 INEI ↔ 051102 ONPE, DNI 28809329;
+el mandata 2018 es Leoncio Macedonio Flores, DNI 28246130; San Miguel de Acos:
+150609 INEI ↔ 140809 ONPE). Son inconsistencias de la hoja fuente, no del pipeline;
+`flag_univ_prof_change` / `flag_eduf_change` las señalan y el panel conserva el valor
+original.
+
+### 6.10 Nota metodológica: el salto 2015 vs 2019 en `A_EXFP`
+
+El salto no es del pipeline: en 2015 (elección 2014, `term_year == 1`) la fracción de
+**sin experiencia previa** (`A_EXFP == 0`) es 56,8 % (933/1.642; 56,5 % en
+`|margin_of_victory| ≤ 0,05`, 204/361) y en 2019 (elección 2018, `term_year == 1`) es
+85,2 % (1.399/1.642; 84,5 % en el anillo, 305/361). El archivo
+`onpe_district_margins.parquet` registra **0 casos `True` en `reelected`** (3.284
+`False` + 1.656 nulos de 2010): ningún alcalde distrital gana 2014 y 2018 en el mismo
+distrito (ver `reports/jne_cv_status.md`). El cambio refleja la renovación masiva de
+alcaldes en 2018 (casi ningún incumbente se presentó de nuevo) y/o un cambio de
+codificación de la experiencia en la fuente, no una corrección del pipeline.
+
+Por eso:
+
+- **Reportar siempre estimaciones separadas por elección** (2014 y 2018) además del
+  pooled: la composición de `A_EXFP` cambia entre las dos elecciones.
+- Los atributos `*_t1` son los que se anclan a `term_year == 1`; no re-significar
+  `A_EXFP`/`EDAD` de años 2–4 como si fueran del alcalde inicial.
+- No imputar ni clipear las anomalías de §6.9: las banderas `flag_*` las identifican.
+
+
 ---
 
 ## 7. Referencias cruzadas
@@ -459,3 +616,7 @@ convertirlos a número ni abrir el CSV/XLSX con doble clic en Excel (ver
 - `reports/rdd_collection_readiness.md` — lotes RDD, CVs del 2.º puesto y calibración.
 - `reports/calibration_30_coding_guide.md` — guía de llenado manual de calibración.
 - `reports/database_closure_report.md` — acta de cierre técnico y hashes.
+- `reports/master_panel_qa_closure.md` — acta de QA del panel maestro (20 columnas
+  nuevas, anomalías y checklist de la carga manual del JNE).
+- `src/qa_master_panel.py` — implementación de las 9 columnas `*_t1`, las 8 banderas y
+  los 3 alias que añade el panel (documentada en §2.7–§2.9).

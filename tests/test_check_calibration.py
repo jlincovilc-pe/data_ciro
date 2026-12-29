@@ -20,11 +20,7 @@ def write_calibration(tmp_path, concordant_count: int):
     for index in range(30):
         ubigeo = "050909" if index == 0 else "090719" if index == 1 else f"{100000 + index:06d}"
         status = (
-            "CONCORDANTE"
-            if index < concordant_count
-            else "NO_EVALUABLE"
-            if index == 29
-            else "DISCORDANTE_EXPERIENCIA"
+            "CONCORDANTE" if index < concordant_count else "DISCORDANTE_EXPERIENCIA"
         )
         rows.append({
             "anio_eleccion": "2014" if index < 15 else "2018",
@@ -76,6 +72,63 @@ def test_csv_identifiers_keep_leading_zeros_and_empty_rows_are_pending(tmp_path)
     assert report.concordance_pct is None
     assert "PENDIENTE" in report.decision and "0 evaluados" in report.decision
     assert "27/30" in report.decision
+
+
+def calibration_with_statuses(concordant=0, discordant=0, no_evaluable=0, empty=0):
+    assert concordant + discordant + no_evaluable + empty == 30
+    statuses = (
+        ["CONCORDANTE"] * concordant
+        + ["DISCORDANTE_EXPERIENCIA"] * discordant
+        + ["NO_EVALUABLE"] * no_evaluable
+        + [""] * empty
+    )
+    return pd.DataFrame({
+        "anio_eleccion": ["2014"] * 15 + ["2018"] * 15,
+        "ubigeo_inei": [f"{index:06d}" for index in range(30)],
+        "ubigeo_onpe": [f"{index + 100:06d}" for index in range(30)],
+        "jne_exp_winner_manual": ["3"] * 30,
+        "jne_edu_winner_manual": ["12"] * 30,
+        "jne_djhv_url": ["https://example.test/djhv"] * 30,
+        "concordancia_epgp_jne": statuses,
+    })
+
+
+@pytest.mark.parametrize(
+    ("counts", "expected"),
+    [
+        ((27, 0, 3, 0), "USAR_EPGP_GANADOR_Y_RECOLECTAR_SOLO_2DO"),
+        ((25, 4, 1, 0), "NO_MEZCLAR_FUENTES_RECOLECTAR_1RO_Y_2DO"),
+        ((26, 2, 2, 0), "PENDIENTE"),
+    ],
+)
+def test_fixed_denominator_boundaries_with_no_evaluable(counts, expected):
+    report = check_calibration.check_frame(calibration_with_statuses(*counts))
+    assert report.valid
+    assert expected in report.decision
+    assert (report.concordant, report.discordant, report.no_evaluable, report.empty) == counts
+    assert report.evaluated == 30
+    assert report.concordance_pct == pytest.approx(100 * counts[0] / 30)
+
+
+def test_partial_coverage_and_fully_empty_sample_stay_pending():
+    partial = check_calibration.check_frame(
+        calibration_with_statuses(concordant=27, no_evaluable=2, empty=1)
+    )
+    assert "USAR_EPGP_GANADOR_Y_RECOLECTAR_SOLO_2DO" in partial.decision
+    assert "AVISO: cobertura parcial (29/30 evaluados)" in check_calibration.format_report(partial)
+
+    empty = check_calibration.check_frame(calibration_with_statuses(empty=30))
+    assert empty.concordance_pct is None
+    assert "PENDIENTE" in empty.decision and "0 evaluados" in empty.decision
+
+
+def test_invalid_concordance_value_cannot_pass_threshold():
+    frame = calibration_with_statuses(concordant=27, no_evaluable=3)
+    frame.loc[29, "concordancia_epgp_jne"] = "DISCORDANTE_AMBOS"
+    report = check_calibration.check_frame(frame)
+    assert not report.valid
+    assert "fuera de dominio" in report.decision
+    assert "solo 2do lugar" not in report.decision
 
 
 def test_phase0_main_does_not_modify_committed_audit():

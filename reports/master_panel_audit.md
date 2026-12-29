@@ -1,6 +1,7 @@
 # Auditoría del panel maestro (Gate 4)
 
-Filas: **13136** (panel base: 13136); columnas: 98
+Filas: **13136** (panel base: 13136); columnas: **118** (98 originales + 20 de calidad del
+cierre QA: 9 `*_t1`, 8 banderas y 3 alias; ver `reports/master_panel_qa_closure.md`)
 Duplicados (ubigeo_inei, anio): **0**
 
 ## Cobertura (% non-null) por módulo y año

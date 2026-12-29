@@ -70,11 +70,30 @@ def _load_inputs() -> tuple[pd.DataFrame, pd.DataFrame]:
     return onpe, panel
 
 
-def _gate0_attributes(panel: pd.DataFrame) -> pd.DataFrame:
-    """Una fila por distrito-eleccion en el universo completo de Gate 0."""
+def _gate0_attributes(panel: pd.DataFrame, *, prefer_t1: bool = False) -> pd.DataFrame:
+    """Una fila por distrito-eleccion, siempre con rasgos de term_year == 1."""
     columns = ["ubigeo_inei", "eleccion", "term_year", "margin_of_victory",
                "A_EXFP", "A_EDUF", "EDAD"]
-    base = panel.loc[pd.to_numeric(panel["term_year"], errors="coerce").eq(1), columns].copy()
+    t1_aliases = {"A_EXFP": "mayor_exp_years_t1", "A_EDUF": "mayor_edu_years_t1"}
+    available_aliases = {raw: alias for raw, alias in t1_aliases.items() if alias in panel}
+    columns.extend(available_aliases.values())
+    term_year = pd.to_numeric(panel["term_year"], errors="coerce")
+    expected_years = (
+        pd.to_numeric(panel["anio"], errors="coerce")
+        - pd.to_numeric(panel["eleccion"], errors="coerce")
+    )
+    first_year = term_year.eq(1) & expected_years.eq(1)
+    base = panel.loc[first_year, columns].copy()
+    if base.duplicated(["ubigeo_inei", "eleccion"]).any():
+        raise ValueError("term_year == 1 no identifica un unico registro por distrito-eleccion")
+    for raw, alias in available_aliases.items():
+        left = pd.to_numeric(base[raw], errors="coerce")
+        right = pd.to_numeric(base[alias], errors="coerce")
+        if not (left.eq(right) | (left.isna() & right.isna())).all():
+            raise ValueError(f"{raw} de term_year == 1 no coincide con {alias}")
+        if prefer_t1:
+            base[raw] = base[alias]
+    base = base.drop(columns=list(available_aliases.values()))
     base = base.loc[pd.to_numeric(base["eleccion"], errors="coerce").isin([2014, 2018])]
     base["ubigeo_inei"] = _normalise_code(base["ubigeo_inei"])
     base["eleccion"] = pd.to_numeric(base["eleccion"], errors="raise").astype(int)
@@ -206,7 +225,7 @@ def _write_protocol(directory: Path, lote1: pd.DataFrame, lote2: pd.DataFrame) -
         "misma DJHV. No convertir ausencia de informacion en cero; dejar vacio si no es evaluable.",
         "4. Comparar con `A_EXFP` (experiencia publica previa) y `A_EDUF` (anos de educacion formal) "
         "de EPGP. Usar en `concordancia_epgp_jne`: `CONCORDANTE`, `DISCORDANTE_EXPERIENCIA`, "
-        "`DISCORDANTE_EDUCACION`, `DISCORDANTE_AMBOS` o `NO_EVALUABLE`. Igualdad numerica despues "
+        "`DISCORDANTE_EDUCACION` o `NO_EVALUABLE`. Igualdad numerica despues "
         "de una regla de redondeo documentada; si las definiciones difieren, usar `NO_EVALUABLE` "
         "en vez de imponer equivalencia.",
         "5. Estas celdas son para auditoria manual: este exportador siempre las deja vacias y no "

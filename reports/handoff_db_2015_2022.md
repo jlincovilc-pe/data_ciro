@@ -23,10 +23,14 @@ reales con CVs completos; no se crea en este cierre.
 
 | archivo | filas × cols | bytes | SHA-256 |
 |---|---:|---:|---|
-| `data/processed/master_panel.parquet` | 13.136 × 98 | 5.595.741 | `504983dfbc69854e89a6d5e548b16f319a74d225577e6c5683d97a514065795c` |
+| `data/processed/master_panel.parquet` | 13.136 × 118 | 5.780.814 | `f804ef813325317a8e9ab67fc5d08526183e7f7bf98e9fd1a7aedb66676cd888` |
 | `data/interim/mef_fiscal_panel.parquet` | 28.275 × 23 | 4.593.153 | `312e2f1e4145e3511787c8eb42aaf600fc1e93c924299853aaca08a1d22aa2d5` |
 | `data/interim/rdd_pre_treatment_covariates.parquet` | 3.765 × 59 | 1.561.913 | `25022082146168b534f1313dd76b8b5b55d4a295a0aa298ca39eea7c67ca858d` |
 | `data/interim/onpe_district_margins.parquet` | 4.940 × 29 | 276.666 | `d9c55617484c66048edd05a7a3b5b3802d4ffd345c3c5e9e4cce4a965b15e66e` |
+
+El panel maestro pasó de 98 a **118 columnas** en el cierre QA (`src/qa_master_panel.py`:
+9 `*_t1`, 8 banderas, 3 alias); ver `reports/master_panel_qa_closure.md`.
+`data/processed/master_panel.csv` se regenera con las mismas 118 columnas.
 
 ### 4 CSV de `data/interim/rdd_collection/` (leídos con `dtype=str`, UBIGEOs de 6 dígitos)
 
@@ -37,6 +41,10 @@ reales con CVs completos; no se crea en este cierre.
 | `targets_lote1_bw05.csv` | 722 × 12 | 109.948 | `ed45fe26b8d8c7dffcbf93b4ded35ac44b1011328b97a8c2fd70dd63f71f4175` |
 | `targets_lote2_bw05_10.csv` | 679 × 13 | 108.341 | `be0b9b89b03543abef334e8c29b9cb7413de1ec42804a8fc0cd6124737110ca1` |
 
+`capture_lote1_bw05.csv` es la hoja de captura viva del lote 1 (722 casos); se
+regenera con `python src/check_calibration.py --export-templates` y vive en
+`data/interim/rdd_collection/` (gitignored).
+
 **Nota de respaldo:** `data/interim/` y `data/processed/` están en `.gitignore`.
 `git push` respalda código, docs y `config/rdd_prespec.md`, **NO** los `.parquet`
 ni los CSV. Si se cambia de máquina hay que copiar aparte: `data/processed/`,
@@ -46,8 +54,10 @@ ni los CSV. Si se cambia de máquina hay que copiar aparte: `data/processed/`,
 
 - `config/rdd_prespec.md` — pre-registro congelado + enmienda pre-data del
   `log_pim_to_pia_capital` (2026-12-24).
-- `reports/data_dictionary_2015_2022.md` — diccionario de las 4 tablas (209 columnas).
+- `reports/data_dictionary_2015_2022.md` — diccionario de las 4 tablas (229 columnas).
 - `reports/database_closure_report.md` — acta de cierre técnico de la base.
+- `reports/master_panel_qa_closure.md` — acta de QA del panel maestro (anomalías,
+  columnas nuevas y checklist de la carga manual).
 - `reports/calibration_30_coding_guide.md` — guía práctica de calibración de los 30 ganadores.
 - `reports/rdd_collection_readiness.md` — readiness de la colección; SAIP/convenio JNE
   queda como complemento terciario **no bloqueante**.
@@ -70,8 +80,9 @@ scripts salen con código 0 y `--dry-run` no escribe ningún `.parquet`.
 
 ## 5. Pendientes fuera de código (no bloqueantes del cierre)
 
-- Llenar `calibration_sample_30_winners.csv` (`>= 27/30` → solo 2.º puesto, 722
-  fichas; `<= 26/30` → 1.º y 2.º puesto, 1.444 fichas, sin mezclar fuentes).
+- Llenar `calibration_sample_30_winners.csv`: `concordantes >= 27` → solo 2.º puesto
+  (722 fichas); `concordantes + NO_EVALUABLE + vacías < 27` → 1.º y 2.º puesto (1.444
+  fichas), sin mezclar fuentes; resto → `PENDIENTE`. Denominador fijo 30.
 - Llenar `capture_lote1_bw05.csv` (722 casos ordenados desde el empate).
 - Abrir `targets_lote2_bw05_10.csv` (673 en Gate 0) solo si `h_MSE` en `rdrobust`
   queda pegado a `0.05`.

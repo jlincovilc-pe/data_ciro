@@ -99,7 +99,7 @@ def extract_year(year: int) -> pd.DataFrame:
     }
     for dst, src in mapping.items():
         out[dst] = pd.to_numeric(d[src], errors="coerce") if (src and src in d.columns) else pd.NA
-    # Locación de Servicios (2015-2019 only; 2020+ the block was dropped)
+    # Locación: encuestas 2015–2019 (panel years 2015–2018; encuesta 2020+ = NaN).
     if year in LOCACION_COLS:
         c1, c2 = LOCACION_COLS[year]
         if c1 in d.columns and c2 in d.columns:
@@ -111,7 +111,8 @@ def extract_year(year: int) -> pd.DataFrame:
             out["personal_locacion_servicios"] = float("nan")
     else:
         out["personal_locacion_servicios"] = float("nan")
-    # Homogeneous payroll headcount: total minus locación in 2015-2019; total in 2020+
+    # Planilla: total menos locación en encuestas 2015–2019 (panel 2015–2018);
+    # total en encuesta 2020+ (panel 2019+), cuando el bloque de terceros desaparece.
     if year <= 2019:
         out["personal_planilla_homogeneo"] = out["personal_total"] - out["personal_locacion_servicios"]
     else:

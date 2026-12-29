@@ -135,17 +135,12 @@ def calibration_rule(calibration_path: Path) -> tuple[str, int, int, float | Non
     "epgp" o "jne_manual" (si < 90%) o "pendiente" si no está evaluado.
     """
     report = check_calibration.check_csv(calibration_path)
-    if report.evaluated != 30:
-        return (
-            "pendiente",
-            report.concordant,
-            report.evaluated,
-            report.concordance_pct,
-            f"{report.concordant}/{report.evaluated} evaluados (<30); regla pendiente",
-        )
-    if report.concordance_pct is not None and report.concordance_pct >= 90.0:
-        return "epgp", report.concordant, report.evaluated, report.concordance_pct, report.decision
-    return "jne_manual", report.concordant, report.evaluated, report.concordance_pct, report.decision
+    values = (report.concordant, report.evaluated, report.concordance_pct, report.decision)
+    if not report.valid or "USAR_EPGP_GANADOR_Y_RECOLECTAR_SOLO_2DO" in report.decision:
+        return ("pendiente" if not report.valid else "epgp", *values)
+    if "NO_MEZCLAR_FUENTES_RECOLECTAR_1RO_Y_2DO" in report.decision:
+        return ("jne_manual", *values)
+    return ("pendiente", *values)
 
 
 def _filled(series: pd.Series) -> pd.Series:
@@ -154,7 +149,8 @@ def _filled(series: pd.Series) -> pd.Series:
 
 def resolve_missing(master: pd.DataFrame) -> pd.DataFrame:
     """Atributos EPGP del ganador por (anio_eleccion, ubigeo_inei) desde Gate 0."""
-    gate0 = _gate0_attributes(master)
+    # Prefiere los aliases anclados y verificados; A_EXFP/A_EDUF son el fallback.
+    gate0 = _gate0_attributes(master, prefer_t1=True)
     out = gate0[["ubigeo_inei", "anio_eleccion", "A_EXFP", "A_EDUF"]].copy()
     out = out.rename(columns={"A_EXFP": "epgp_exp_winner", "A_EDUF": "epgp_edu_winner"})
     out["ubigeo_inei"] = _normalise_code(out["ubigeo_inei"])
@@ -294,7 +290,8 @@ def run(
         cap_frame[cap_cols].apply(lambda s: s.astype(str).str.strip().ne("")).all(axis=1).sum()
     )
     print(f"Calibracion: {cal_progress}/30 filas con concordancia; "
-          f"{concordant}/{evaluated} concordantes ({pct if pct is not None else 0:.1f}%)")
+          f"{concordant}/30 concordantes sobre denominador fijo "
+          f"({evaluated}/30 evaluados; {pct if pct is not None else 0:.1f}%)")
     print(f"Regla activa: modo={mode}; {decision}")
     print(f"Captura Lote 1: {cap_progress}/722 filas con los 4 campos manuales completos")
     if errors:

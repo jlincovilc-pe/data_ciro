@@ -70,8 +70,10 @@ también `mayor_id` si el portal lo muestra) y anota de la DJHV:
   `CONCORDANTE` | `DISCORDANTE_EXPERIENCIA` | `DISCORDANTE_EDUCACION` |
   `NO_EVALUABLE`. Usa `NO_EVALUABLE` si la DJHV no está publicada o no da la
   información; **no rellenes con una suposición**.
-  El validador cuenta `CONCORDANTE` sobre las filas evaluadas
-  (`concordancia_epgp_jne` no vacía).
+  El validador reporta cuatro conteos sobre el denominador fijo de 30: concordantes,
+  discordantes, `NO_EVALUABLE` y vacías (celdas sin diligenciar). El dominio válido de
+  la columna es: vacío, `CONCORDANTE`, `DISCORDANTE_EXPERIENCIA`,
+  `DISCORDANTE_EDUCACION`, `NO_EVALUABLE`.
 
 ### Las 8 columnas EPGP que ya trae Gate 0 (para comparar)
 
@@ -94,6 +96,30 @@ contrasta el **valor** de la DJHV contra el valor EPGP, y cuando no sepas la
 equivalencia exacta (p. ej. "años de educación" vs. nivel), **marca
 `NO_EVALUABLE`**, no adivines.
 
+Las 9 columnas `*_t1` del panel (`mayor_exp_years_t1`, `mayor_exp_cat_t1`,
+`mayor_edu_years_t1`, `mayor_edu_cat_t1`, `mayor_age_t1`, `mayor_den_sen_t1`,
+`mayor_prof_t1`, `mayor_gen_t1`, `mayor_univ_t1`) son la versión anclada al primer año
+del mandato (`term_year == 1`); úsalas como referencia cuando compares, porque
+`A_EXFP`/`EDAD`/`A_EDUF`/`PROF`/`UNIV` pueden cambiar en años posteriores (ver
+`reports/master_panel_qa_closure.md`). En particular, `mayor_exp_cat_t1` anuncia
+`Baja` con mayúscula (184 filas), mientras que `Experiencia` de la fuente trae
+`baja` en minúscula.
+
+Nota RENAMU: `personal_locacion_servicios` solo existe en **2015–2018** (encuestas
+RENAMU 2015–2019; 2020+ es `NaN`), y `personal_planilla_homogeneo` es
+`personal_total − personal_locacion_servicios` en 2015–2018 y `personal_total` en
+2019–2022.
+
+**Anomalías de la fuente que señalan las banderas `flag_*`** (no corregidas en el
+panel porque vienen del Excel fuente, hoja `DATA`): `A_EXFP < 0` (6 filas / 5
+distritos); `A_EXFP` NaN tras `term_year == 1` (111 filas / 37 distritos);
+`A_EXFP` diff ≠ +1 (51 filas / 30 mandatos); `EDAD` diff ≠ +1 (69 filas / 39
+mandatos); `A_EDUF` cambia tras t1 (1 fila, `050902` Belén); `UNIV` o `PROF` cambian
+tras t1 (26 filas / 10 mandatos); `ZON` cambia tras t1 (7 filas / 3 mandatos).
+`flag_girado_gt_devengado` marca las 6 filas reales de `girado_total_nom >
+devengado_total_nom` (definición MEF, no bug) y `flag_renamu_missing` los 81 nulos de
+`personal_planilla_homogeneo`.
+
 ## 3. Cómo llenar (ejemplo de fila)
 
 | anio_eleccion | ubigeo_inei | mayor_nombres | A_EXFP | A_EDUF | jne_exp_winner_manual | jne_edu_winner_manual | jne_djhv_url | concordancia_epgp_jne |
@@ -112,18 +138,30 @@ Reglas de llenado:
 
 ## 4. Regla de decisión congelada (`src/check_calibration.py`)
 
-Sobre las filas evaluadas (las que tienen `concordancia_epgp_jne` no vacía):
+La regla se evalúa siempre sobre el **denominador fijo 30**, con cuatro conteos:
+`concordantes`, `discordantes`, `NO_EVALUABLE` y vacías (celdas sin diligenciar). El
+denominador **no** cambia por la cobertura: una fila en blanco o `NO_EVALUABLE` cuenta
+como 0 en el numerador y mantiene el 30.
 
-- **≥ 90 % de concordancia (≥ 27/30)**: se confía en EPGP y se recolecta
-  **solo el 2.º puesto** (722 registros: anillo `|margen| <= 0.05` en Gate 0,
-  2014+2018).
-- **< 90 % (≤ 26/30)**: se extrae la **DJHV de ambos candidatos** (1.º y 2.º:
-  1.444 registros) y **no se mezclan fuentes**.
+- **`concordantes >= 27`** → **`USAR_EPGP_GANADOR_Y_RECOLECTAR_SOLO_2DO`**: se confía en
+  EPGP y se recolecta **solo el 2.º puesto** (722 registros: anillo `|margen| <= 0.05`
+  en Gate 0, 2014+2018).
+- **`concordantes + NO_EVALUABLE + vacías < 27`** →
+  **`NO_MEZCLAR_FUENTES_RECOLECTAR_1RO_Y_2DO`**: la concordancia no puede llegar a 90 %;
+  se extrae la **DJHV de ambos candidatos** (1.º y 2.º: 1.444 registros) y **no se
+  mezclan fuentes**.
+- **resto** → **`PENDIENTE`** (aún puede alcanzarse 27/30; con celdas vacías el mensaje
+  indica `evaluados N/30` y denominador fijo 30).
 
-El umbral es exactamente 90 % = 27 de 30 (27/30 = 90,0 %). Si queda 1 fila
-`NO_EVALUABLE`, la regla se aplica sobre las 29 evaluadas o sobre las 30 según
-el `evaluated` que reporte el validador: el validador divide `concordant /
-evaluated`, así que documenta cuántas quedaron evaluadas en el reporte.
+Ejemplos: 27 concordantes + 3 `NO_EVALUABLE` → `USAR_EPGP_GANADOR_Y_RECOLECTAR_SOLO_2DO`;
+25 concordantes + 1 `NO_EVALUABLE` + 4 discordantes →
+`NO_MEZCLAR_FUENTES_RECOLECTAR_1RO_Y_2DO`; 26 concordantes + 2 `NO_EVALUABLE` + 2
+discordantes → `PENDIENTE`.
+
+El umbral es exactamente 90 % = 27 de 30 (27/30 = 90,0 %). Esta regla sustituye a la
+versión anterior (que dividía `CONCORDANTE` entre las filas evaluadas);
+`config/rdd_prespec.md` no cambia. Documenta siempre cuántas filas quedaron evaluadas,
+`NO_EVALUABLE` y vacías en el reporte.
 
 ## 5. Antes de cerrar la calibración
 

@@ -244,7 +244,8 @@ def test_base_tables_intact():
     master = pd.read_parquet(PROCESSED / "master_panel.parquet")
     mef = pd.read_parquet(INTERIM / "mef_fiscal_panel.parquet")
     pre = pd.read_parquet(INTERIM / "rdd_pre_treatment_covariates.parquet")
-    assert master.shape == (13136, 98)
+    assert master.shape[0] == 13136
+    assert master.shape[1] >= 98  # 98 originales + columnas QA (*_t1, flags, alias)
     assert mef.shape == (28275, 23)
     assert pre.shape == (3765, 59)
     assert not master.duplicated(["ubigeo_inei", "anio"]).any()

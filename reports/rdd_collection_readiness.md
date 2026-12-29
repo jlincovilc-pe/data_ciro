@@ -45,9 +45,19 @@ que sigue se copia de los archivos reales del repo; no hay cifras inventadas.
 ## 4. Decisión de calibración de 30 ganadores
 
 Muestra congelada en `calibration_sample_30_winners.csv`: 30 ganadores, 15/15, 5 por
-tercil de margen, semilla 20261223. Regla de decisión fijada en `config/rdd_prespec.md`:
-si `concordancia_epgp_jne` < 90 %, se extrae la DJHV de ambos candidatos (1.º y 2.º) y no
-se mezclan fuentes. La muestra **no tiene todavía** las columnas manuales diligenciadas.
+tercil de margen, semilla 20261223. Regla de decisión fijada en `config/rdd_prespec.md`
+y aplicada por `src/check_calibration.py` sobre el **denominador fijo 30** (no cambia
+por la cobertura), con cuatro conteos: concordantes, discordantes, `NO_EVALUABLE` y
+vacías (celdas sin diligenciar).
+
+- `concordantes >= 27` → `USAR_EPGP_GANADOR_Y_RECOLECTAR_SOLO_2DO` (recolectar solo
+  2.º puesto, 722 registros).
+- `concordantes + NO_EVALUABLE + vacías < 27` →
+  `NO_MEZCLAR_FUENTES_RECOLECTAR_1RO_Y_2DO` (recolectar 1.º y 2.º puesto, 1.444
+  registros; no mezclar fuentes).
+- resto → `PENDIENTE`.
+
+La muestra **no tiene todavía** las columnas manuales diligenciadas.
 
 ### Jerarquía definitiva de recolección de CVs
 
@@ -83,14 +93,25 @@ Para cada fila de `calibration_sample_30_winners.csv` (o su `.xlsx`):
    formal según la misma DJHV. Ausencia de información no se convierte en cero: dejar
    vacío si no es evaluable.
 3. Comparar con `A_EXFP` (experiencia pública previa de EPGP) y `A_EDUF` (años de
-   educación formal de EPGP). Anotar en `concordancia_epgp_jne`: `CONCORDANTE`,
-   `DISCORDANTE_EXPERIENCIA`, `DISCORDANTE_EDUCACION`, `DISCORDANTE_AMBOS` o
-   `NO_EVALUABLE`. Igualdad numérica solo tras regla de redondeo documentada; si las
-   definiciones difieren, `NO_EVALUABLE`.
+   educación formal de EPGP); usa como referencia las columnas ancladas `*_t1` del
+   panel (`mayor_exp_years_t1`, `mayor_edu_years_t1`, doc. §2.7 de
+   `reports/data_dictionary_2015_2022.md`). Anotar en `concordancia_epgp_jne`:
+   `CONCORDANTE`, `DISCORDANTE_EXPERIENCIA`, `DISCORDANTE_EDUCACION`, `NO_EVALUABLE`
+   (dominio validado: vacío, `CONCORDANTE`, `DISCORDANTE_EXPERIENCIA`,
+   `DISCORDANTE_EDUCACION`, `NO_EVALUABLE`). Igualdad numérica solo tras regla de
+   redondeo documentada; si las definiciones difieren, `NO_EVALUABLE`.
 4. `python3 src/check_calibration.py` imprime filas completadas vs pendientes y la
-   concordancia exacta con el corte congelado `27/30` (`>= 90 %`): si `>= 90 %`,
-   recolectar solo 2.º puesto (722 fichas); si `< 90 %`, recolectar 1.º y 2.º puesto
-   (1.444 fichas), sin mezclar fuentes.
+   concordancia con el corte congelado `27/30` sobre denominador fijo 30: si
+   `concordantes >= 27`, recolectar solo 2.º puesto (722 fichas); si
+   `concordantes + NO_EVALUABLE + vacías < 27`, recolectar 1.º y 2.º puesto (1.444
+   fichas), sin mezclar fuentes; en otro caso la decisión queda **PENDIENTE**.
+
+Nota RENAMU: `personal_locacion_servicios` solo existe en **2015–2018** (encuestas
+RENAMU 2015–2019; 2019–2022 es 100 % `NaN`, 6.568 nulos, porque la encuesta 2020
+eliminó el bloque «Servicio de terceros»). Por eso `personal_planilla_homogeneo`
+es `personal_total − personal_locacion_servicios` en 2015–2018 y `personal_total` en
+2019–2022. Detalle y anomalías en `reports/master_panel_qa_closure.md` y en el §2.4
+/ §6.1 del diccionario.
 
 ## 5. Versión de `rdrobust`
 

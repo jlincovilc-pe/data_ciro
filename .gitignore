@@ -11,3 +11,11 @@ __pycache__/
 
 # Resultados regenerables de la reconstrucción
 results/
+
+# Reorganización proyecto/: no versionar datos (solo estructura y docs)
+proyecto/01_archivo_viejo/*_panel/
+proyecto/01_archivo_viejo/*_interim/
+proyecto/01_archivo_viejo/*_pipeline/
+proyecto/02_datos_crudos/raw/
+proyecto/03_trabajo_actual/*.csv
+proyecto/04_v3_final/

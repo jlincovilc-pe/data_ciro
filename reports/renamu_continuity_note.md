@@ -63,6 +63,11 @@ Dos columnas nuevas en `renamu_capacity.parquet` (verificadas contra los diccion
 - `personal_planilla_homogeneo`: `personal_total − personal_locacion_servicios` en 2015–2019;
   `personal_total` en 2020+.
 
+`anio_referencia` de la encuesta 2015 es 2014 (ver tabla de arriba): por eso la serie en
+el panel cubre `anio` 2015–2018 con `personal_locacion_servicios`, encuestas 2015–2019
+(rango de encuestas 2015–2019 → años panel 2015–2018), y queda 100 % `NaN` en
+2019–2022.
+
 Mediana de `personal_planilla_homogeneo` por año de referencia (2014–2022):
 
 | ref | 2014 | 2015 | 2016 | 2017 | 2018 | 2019 | 2020 | 2021 | 2022 |

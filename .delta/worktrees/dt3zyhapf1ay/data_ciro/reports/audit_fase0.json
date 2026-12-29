@@ -1,0 +1,191 @@
+{
+  "n_rows": 13136,
+  "n_districts": 1642,
+  "n_years": 8,
+  "years": [
+    2015,
+    2016,
+    2017,
+    2018,
+    2019,
+    2020,
+    2021,
+    2022
+  ],
+  "duplicated_dist_year": 0,
+  "complete_balance": true,
+  "missing": {
+    "A_EXFP": 111,
+    "EDAD": 108
+  },
+  "n_negative_A_EXFP": 6,
+  "n_formula_cells": 0,
+  "ubigeo": {
+    "catalog_found": true,
+    "overrides_applied": 2,
+    "resolved_by_name_fallback": 19,
+    "fallback_examples": [
+      {
+        "depto_norm": "ANCASH",
+        "prov_norm": "OCROS",
+        "dist_norm": "BOLOGNESI",
+        "UBIGEO": "021502",
+        "PROVINCIA": "PALLASCA",
+        "method": "dept+dist_name_unique"
+      },
+      {
+        "depto_norm": "ANCASH",
+        "prov_norm": "OCROS",
+        "dist_norm": "CONCHUCOS",
+        "UBIGEO": "021503",
+        "PROVINCIA": "PALLASCA",
+        "method": "dept+dist_name_unique"
+      },
+      {
+        "depto_norm": "ANCASH",
+        "prov_norm": "OCROS",
+        "dist_norm": "HUACASCHUQUE",
+        "UBIGEO": "021504",
+        "PROVINCIA": "PALLASCA",
+        "method": "dept+dist_name_unique"
+      },
+      {
+        "depto_norm": "ANCASH",
+        "prov_norm": "OCROS",
+        "dist_norm": "HUANDOVAL",
+        "UBIGEO": "021505",
+        "PROVINCIA": "PALLASCA",
+        "method": "dept+dist_name_unique"
+      },
+      {
+        "depto_norm": "ANCASH",
+        "prov_norm": "OCROS",
+        "dist_norm": "LACABAMBA",
+        "UBIGEO": "021506",
+        "PROVINCIA": "PALLASCA",
+        "method": "dept+dist_name_unique"
+      },
+      {
+        "depto_norm": "ANCASH",
+        "prov_norm": "OCROS",
+        "dist_norm": "LLAPO",
+        "UBIGEO": "021507",
+        "PROVINCIA": "PALLASCA",
+        "method": "dept+dist_name_unique"
+      },
+      {
+        "depto_norm": "ANCASH",
+        "prov_norm": "PALLASCA",
+        "dist_norm": "HUAYLLAN",
+        "UBIGEO": "021602",
+        "PROVINCIA": "POMABAMBA",
+        "method": "dept+dist_name_unique"
+      },
+      {
+        "depto_norm": "APURIMAC",
+        "prov_norm": "CHINCHEROS",
+        "dist_norm": "ANCO HUALLO",
+        "UBIGEO": "030602",
+        "PROVINCIA": "CHINCHEROS",
+        "method": "dept+dist_name_unique"
+      },
+      {
+        "depto_norm": "AYACUCHO",
+        "prov_norm": "LUCANAS",
+        "dist_norm": "HUAC HUAS",
+        "UBIGEO": "050607",
+        "PROVINCIA": "LUCANAS",
+        "method": "dept+dist_name_unique"
+      },
+      {
+        "depto_norm": "HUANCAVELICA",
+        "prov_norm": "ANGARAES",
+        "dist_norm": "HUANCA HUANCA",
+        "UBIGEO": "090307",
+        "PROVINCIA": "ANGARAES",
+        "method": "dept+dist_name_unique"
+      },
+      {
+        "depto_norm": "HUANCAVELICA",
+        "prov_norm": "HUAYTARA",
+        "dist_norm": "QUITO ARMA",
+        "UBIGEO": "090609",
+        "PROVINCIA": "HUAYTARA",
+        "method": "dept+dist_name_unique"
+      },
+      {
+        "depto_norm": "JUNIN",
+        "prov_norm": "YAULI",
+        "dist_norm": "HUAY HUAY",
+        "UBIGEO": "120803",
+        "PROVINCIA": "YAULI",
+        "method": "dept+dist_name_unique"
+      },
+      {
+        "depto_norm": "TACNA",
+        "prov_norm": "JORGE BASADRE",
+        "dist_norm": "HEROES ALBARRACIN",
+        "UBIGEO": "230402",
+        "PROVINCIA": "TARATA",
+        "method": "dept+dist_name_unique"
+      },
+      {
+        "depto_norm": "TACNA",
+        "prov_norm": "JORGE BASADRE",
+        "dist_norm": "ESTIQUE",
+        "UBIGEO": "230403",
+        "PROVINCIA": "TARATA",
+        "method": "dept+dist_name_unique"
+      },
+      {
+        "depto_norm": "TACNA",
+        "prov_norm": "JORGE BASADRE",
+        "dist_norm": "ESTIQUE PAMPA",
+        "UBIGEO": "230404",
+        "PROVINCIA": "TARATA",
+        "method": "dept+dist_name_unique"
+      },
+      {
+        "depto_norm": "TACNA",
+        "prov_norm": "JORGE BASADRE",
+        "dist_norm": "SITAJARA",
+        "UBIGEO": "230405",
+        "PROVINCIA": "TARATA",
+        "method": "dept+dist_name_unique"
+      },
+      {
+        "depto_norm": "TACNA",
+        "prov_norm": "JORGE BASADRE",
+        "dist_norm": "SUSAPAYA",
+        "UBIGEO": "230406",
+        "PROVINCIA": "TARATA",
+        "method": "dept+dist_name_unique"
+      },
+      {
+        "depto_norm": "TACNA",
+        "prov_norm": "JORGE BASADRE",
+        "dist_norm": "TARUCACHI",
+        "UBIGEO": "230407",
+        "PROVINCIA": "TARATA",
+        "method": "dept+dist_name_unique"
+      },
+      {
+        "depto_norm": "TACNA",
+        "prov_norm": "JORGE BASADRE",
+        "dist_norm": "TICACO",
+        "UBIGEO": "230408",
+        "PROVINCIA": "TARATA",
+        "method": "dept+dist_name_unique"
+      }
+    ],
+    "matched_districts": 1642,
+    "matched_exact": 1621,
+    "breakdown_sum": 1642,
+    "n_keys": 1642,
+    "unmatched_districts": 0,
+    "unmatched_examples": [],
+    "status": "OK",
+    "note": "matched_districts = matched_exact + resolved_by_name_fallback + overrides_applied"
+  },
+  "source": "/home/enrique/Documentos/Ciro_paper_2_CIERRE_20261023T163904/data_ciro/data/TESIS_PhD2 - DICOTOMICA.xlsx"
+}

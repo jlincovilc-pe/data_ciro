@@ -656,8 +656,15 @@ def outcome_sample(
         out = out.loc[pd.to_numeric(out["term_year"], errors="coerce").eq(term_year)]
     if election is not None and "anio_eleccion" in out.columns:
         out = out.loc[pd.to_numeric(out["anio_eleccion"], errors="coerce").eq(election)]
-    if outcome == "personal_locacion_servicios" and term_year is not None:
-        out = out.loc[pd.to_numeric(out["anio"], errors="coerce").between(2015, 2018)]
+    if outcome == "personal_locacion_servicios":
+        # Defensa en profundidad: filas anuales usan el calendario; los promedios
+        # de mandato solo pueden provenir de eleccion 2014 (panel 2015--2018).
+        if "anio" in out.columns:
+            out = out.loc[pd.to_numeric(out["anio"], errors="coerce").between(2015, 2018)]
+        elif "anio_eleccion" in out.columns:
+            out = out.loc[pd.to_numeric(out["anio_eleccion"], errors="coerce").eq(2014)]
+        else:
+            return out.iloc[0:0].copy()
     if exclude_2022:
         no2022 = f"_no2022_{outcome}"
         if no2022 in out.columns and term_year is None:
@@ -965,6 +972,8 @@ def add_capacity_splits(
         elif name == "pre_share_profesional_directivo" and {
             "pre_personal_profesional", "pre_personal_directivos"
         }.issubset(out.columns):
+            # El denominador valido es pre_personal_total. Nunca usar
+            # planilla_homogeneo: directivos + profesional puede superarla.
             professional = _finite(out["pre_personal_profesional"])
             directors = _finite(out["pre_personal_directivos"])
             combined = professional + directors
