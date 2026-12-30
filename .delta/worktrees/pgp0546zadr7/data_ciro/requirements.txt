@@ -1,7 +1,0 @@
-# Versiones registradas para el entorno analítico asociado; no equivalen al entorno original del manuscrito data_ciro.
-numpy==2.4.2
-pandas==2.3.3
-scipy==1.17.0
-scikit-learn==1.6.1
-linearmodels==7.0
-openpyxl==3.1.5

@@ -19,3 +19,6 @@ proyecto/01_archivo_viejo/*_pipeline/
 proyecto/02_datos_crudos/raw/
 proyecto/03_trabajo_actual/*.csv
 proyecto/04_v3_final/
+
+# Delta internals (no versionar)
+.delta/
